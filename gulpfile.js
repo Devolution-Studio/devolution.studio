@@ -90,27 +90,6 @@ gulp.task('copy:config-files', () => {
         .pipe(gulp.dest('./dist/'));
 });
 
-gulp.task('watch', function () {
-    const child = spawn(
-        process.execPath,
-        ['--watch-path=./dist', '--watch', './dist/server/server.js'],
-        { stdio: 'inherit' }
-    );
-    const watchers = [
-        gulp.watch('./public/**/*', gulp.parallel('reload')),
-        gulp.watch('./views/**/*', gulp.series('copy:views')),
-        gulp.watch('./src/**/*.js', gulp.series('copy:server')),
-    ];
-    const stop = () => {
-        child.kill();
-        watchers.forEach((watcher) => watcher.close());
-        process.exit(0);
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
-    return new Promise((resolve) => child.once('close', resolve));
-});
-
 gulp.task(
     'reload',
     gulp.series(
@@ -162,4 +141,32 @@ gulp.task(
         'copy:views',
         'render:md-articles'
     )
+);
+
+gulp.task(
+    'watch',
+    gulp.series('build-light', function () {
+        const watchArgs = ['--watch'];
+        if (process.platform !== 'linux') {
+            watchArgs.unshift('--watch-path=./dist');
+        }
+        watchArgs.push('./dist/server/server.js');
+
+        const child = spawn(process.execPath, watchArgs, {
+            stdio: 'inherit',
+        });
+        const watchers = [
+            gulp.watch('./public/**/*', gulp.parallel('reload')),
+            gulp.watch('./views/**/*', gulp.series('copy:views')),
+            gulp.watch('./src/**/*.js', gulp.series('copy:server')),
+        ];
+        const stop = () => {
+            child.kill();
+            watchers.forEach((watcher) => watcher.close());
+            process.exit(0);
+        };
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+        return new Promise((resolve) => child.once('close', resolve));
+    })
 );

@@ -54,6 +54,13 @@ test('une route inconnue renvoie la page 404', async () => {
     assert.match(html, /404/);
 });
 
+test('un article inconnu renvoie la page 404', async () => {
+    const res = await fetch(baseUrl + '/blog/fr/article-inexistant/');
+    assert.equal(res.status, 404);
+    const html = await res.text();
+    assert.match(html, /404/);
+});
+
 test('un JSON malformé renvoie 400', async () => {
     const res = await fetch(baseUrl + '/contact/send/', {
         method: 'POST',

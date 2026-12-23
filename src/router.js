@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const router = express.Router();
 const utils = require('./utils');
@@ -101,6 +103,22 @@ router.get('/blog/', function (req, res, next) {
 router.get('/blog/:lang/:article', function (req, res, next) {
     const article = req.params.article;
     const lang = req.params.lang;
+
+    if (
+        !/^[a-z0-9-]+$/i.test(article) ||
+        !/^[a-z]{2}$/i.test(lang) ||
+        !fs.existsSync(
+            path.join(
+                utils.rootDir,
+                'views',
+                'articles',
+                `${article}-${lang}.handlebars`
+            )
+        )
+    ) {
+        return next();
+    }
+
     const title = (
         article.charAt(0).toUpperCase() + article.slice(1)
     ).replaceAll('-', ' ');
