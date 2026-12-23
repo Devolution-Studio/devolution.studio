@@ -1,5 +1,4 @@
 const path = require('path');
-const moment = require('moment');
 const nodemailer = require('nodemailer');
 const { verify } = require('hcaptcha');
 
@@ -47,10 +46,15 @@ var sendContactMessage = async function (name, email, message) {
     }
 };
 
+function formatDate(date) {
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} - ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 function log(req, page, data = null) {
     if (req.headers['sec-fetch-dest'] == 'image') return;
 
-    const formattedDate = moment().format('DD/MM/YYYY - HH:mm:ss');
+    const formattedDate = formatDate(new Date());
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     const text = `[${formattedDate}] > Get page ${page} : ${ip}`;
 

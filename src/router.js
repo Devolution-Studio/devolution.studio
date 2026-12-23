@@ -1,13 +1,6 @@
 const express = require('express');
-const bodyParser = require('body-parser');
 const router = express.Router();
 const utils = require('./utils');
-
-/*
- * Set body parsing for router
- */
-router.use(bodyParser.json());
-router.use(express.urlencoded({ extended: true }));
 
 /*
  * Index page

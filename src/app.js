@@ -17,9 +17,9 @@ const expressHandlebars = require('express-handlebars');
  * Express setup
  */
 const app = express();
-app.use('/', router);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use('/', router);
 app.use(cookieParser());
 app.use(express.static(path.join(utils.rootDir, 'public')));
 
@@ -38,7 +38,6 @@ if (process.env.ENV == 'prod') {
 /*
  * Handlebars setup
  */
-expressHandlebars.create({});
 app.engine(
     'handlebars',
     expressHandlebars.engine({
@@ -53,7 +52,7 @@ app.set('views', utils.rootDir + '/views');
 /*
  * Catch 404 and forward to error handler
  */
-app.get('*', function (req, res) {
+app.use(function (req, res) {
     res.status(req.status || 404);
     res.render('404', {
         year: new Date().getFullYear(),
