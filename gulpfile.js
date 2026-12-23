@@ -1,19 +1,18 @@
 require('dotenv').config();
 
-const gulp = require('gulp'),
-    concat = require('gulp-concat'),
-    concatCss = require('gulp-concat-css'),
-    cleanCSS = require('gulp-clean-css'),
-    uglify = require('gulp-uglify'),
-    install = require('gulp-install'),
-    rename = require('gulp-rename'),
-    cleaner = require('gulp-clean'),
-    nodemon = require('gulp-nodemon'),
-    gulpShowdown = require('gulp-showdown');
+const fs = require('node:fs/promises');
+const { spawn } = require('node:child_process');
+const gulp = require('gulp');
+const concat = require('gulp-concat');
+const cleanCSS = require('gulp-clean-css');
+const rename = require('gulp-rename');
+const tap = require('gulp-tap');
+const terser = require('gulp-terser');
+const MarkdownIt = require('markdown-it');
 
-gulp.task('clean', () => {
-    return gulp.src('./dist/', { allowEmpty: true }).pipe(cleaner());
-});
+const markdown = new MarkdownIt({ html: true, linkify: true });
+
+gulp.task('clean', () => fs.rm('./dist', { recursive: true, force: true }));
 
 gulp.task('copy:assets', function () {
     return gulp
@@ -35,32 +34,26 @@ gulp.task('copy:files', function () {
         .pipe(gulp.dest('./dist/public/'));
 });
 
-gulp.task('npm-install', () => {
-    return gulp
-        .src('./dist/package.json')
-        .pipe(install({ npm: '--production --omit=dev' }));
-});
-
-gulp.task('optimize:js', () => {
-    return gulp
+gulp.task('optimize:js', () =>
+    gulp
         .src(['./public/js/main.js'])
         .pipe(concat('main.js'))
-        .pipe(uglify())
-        .pipe(gulp.dest('./dist/public/js/'));
-});
+        .pipe(terser())
+        .pipe(gulp.dest('./dist/public/js/'))
+);
 
-gulp.task('optimize:css', () => {
-    return gulp
+gulp.task('optimize:css', () =>
+    gulp
         .src(['./public/css/vendors.css', './public/css/main.css'])
-        .pipe(concatCss('main.css'))
+        .pipe(concat('main.css'))
         .pipe(cleanCSS())
-        .pipe(gulp.dest('./dist/public/css/'));
-});
+        .pipe(gulp.dest('./dist/public/css/'))
+);
 
 gulp.task('copy:server', () => {
     return gulp
         .src('./src/**/*.js')
-        .pipe(uglify())
+        .pipe(terser())
         .pipe(
             rename(function (path) {
                 path.extname = '.js';
@@ -73,59 +66,60 @@ gulp.task('copy:views', () => {
     return gulp.src('./views/**/*.handlebars').pipe(gulp.dest('./dist/views/'));
 });
 
-gulp.task('render:md-articles', async () => {
-    gulp.src('./public/articles/*.md')
-        .pipe(gulpShowdown({ table: true }))
+gulp.task('render:md-articles', () =>
+    gulp
+        .src('./public/articles/*.md')
         .pipe(
-            rename(function (path) {
+            tap((file) => {
+                file.contents = Buffer.from(
+                    markdown.render(file.contents.toString())
+                );
+            })
+        )
+        .pipe(
+            rename((path) => {
                 path.extname = '.handlebars';
             })
         )
-        .pipe(gulp.dest('./dist/views/partials'));
-});
+        .pipe(gulp.dest('./dist/views/partials'))
+);
 
 gulp.task('copy:config-files', () => {
     return gulp
-        .src(['./.env', './package*.json'], { allowEmpty: true })
+        .src(['./package*.json'], { allowEmpty: true })
         .pipe(gulp.dest('./dist/'));
 });
 
-gulp.task('watch', async function () {
-    gulp.watch('./public/**/*', gulp.parallel('reload'));
-    gulp.watch('./views/**/*', gulp.parallel('copy:views'));
-    gulp.watch(
-        './src/**/*.js',
-        gulp
-            .src('./src/**/*.js')
-            .pipe(
-                rename(function (path) {
-                    path.extname = '.js';
-                })
-            )
-            .pipe(gulp.dest('./dist/server/'))
+gulp.task('watch', function () {
+    const child = spawn(
+        process.execPath,
+        ['--watch-path=./dist', '--watch', './dist/server/server.js'],
+        { stdio: 'inherit' }
     );
-    gulp.parallel(
-        nodemon({
-            script: './dist/server/server.js',
-            config: './nodemon.json',
-        })
-            .on('start', () => {
-                console.log('Démarrage du serveur...');
-            })
-            .on('restart', () => {
-                console.log('Redémarrage du serveur...');
-            })
-    );
+    const watchers = [
+        gulp.watch('./public/**/*', gulp.parallel('reload')),
+        gulp.watch('./views/**/*', gulp.series('copy:views')),
+        gulp.watch('./src/**/*.js', gulp.series('copy:server')),
+    ];
+    const stop = () => {
+        child.kill();
+        watchers.forEach((watcher) => watcher.close());
+        process.exit(0);
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    return new Promise((resolve) => child.once('close', resolve));
 });
 
-gulp.task('reload', () => {
+gulp.task(
+    'reload',
     gulp.series(
         'copy:assets',
         'optimize:js',
         'optimize:css',
         'render:md-articles'
-    );
-});
+    )
+);
 
 gulp.task(
     'build',
@@ -138,8 +132,7 @@ gulp.task(
         'optimize:css',
         'copy:server',
         'copy:views',
-        'render:md-articles',
-        'npm-install'
+        'render:md-articles'
     )
 );
 
