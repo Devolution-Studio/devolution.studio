@@ -6,6 +6,7 @@
         "start": "node ./dist/server/server.js",
         "dev": "gulp watch",
         "build": "gulp build",
+        "test": "npm run build && node --test",
         "prod": "pm2 start ./dist/server/server.js --name devolution"
     },
     "dependencies": {
